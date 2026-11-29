@@ -1,196 +1,72 @@
-# 📰 NewsLens — Hyper-Personalized News Recommendation Engine
+# 📰 NewsLens — News Recommendation Prototype
 
-> **Group 12 — IIT Mandi Hackathon**  
-> AI-driven personalized news content recommendation using Reinforcement Learning
+NewsLens is an academic/hackathon prototype for personalized news recommendation built around the Microsoft MIND small dataset. It combines category-level Thompson Sampling with TF-IDF content similarity, category-level user similarity, mood/category signals, popularity, and cold-start onboarding.
 
----
+> **Project state: frozen.** Development has been paused. See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for verified work and known limitations, and [`INTERVIEW_HANDOVER.md`](INTERVIEW_HANDOVER.md) for the technical audit and interview-preparation context.
 
-## 🎯 Problem Statement
+## What is implemented
 
-Build an AI-driven system for personalized news content recommendation that:
-- Models user preferences using real-time and historical data
-- Adapts recommendations using contextual signals (mood, time, recent activity)
-- Generates dynamic, ranked recommendations that evolve with user interaction
-- Demonstrates cold-start handling for new users
-- Achieves < 2 second response time
+- **Category-level Thompson Sampling:** per-user Beta distributions over news categories.
+- **Content-based recommendations:** TF-IDF article representations and cosine similarity against user history.
+- **Category-level collaborative signal:** user similarity based on category preference vectors.
+- **Hybrid ranking:** combines RL, content, collaborative, mood, and popularity signals with history-dependent weights.
+- **Cold-start flow:** onboarding interests are used when a user has no reading history.
+- **Application:** Streamlit interface with feed, liked articles, profile, dashboard, and analytics pages.
+- **Data layer:** MIND preprocessing and SQLite-backed application records.
 
----
+Terminology matters: the implemented bandit is per-user, category-level Thompson Sampling. It is not a fully context-conditioned contextual bandit. The collaborative signal uses category vectors, not a conventional user-item interaction matrix.
 
-## 🧠 Our Approach
+## Dataset and offline training
 
-### Hybrid RL-Based Recommendation Engine
+The project uses the [Microsoft MIND dataset](https://msnews.github.io/). The small train split contains 51,282 news records and 156,965 behavior records. The local preprocessing run combined train and dev news into 65,238 unique article records and built 50,000 user profiles.
 
-We use a **Contextual Bandit with Thompson Sampling** as the core RL component, combined with content-based and collaborative filtering:
+The offline bandit training pipeline was corrected to use observed impressions and clicks rather than fabricating impressions from category counts. One recorded training run processed 5,843,444 observed impressions (236,344 clicks and 5,607,100 non-clicks; 4.0446% observed CTR). These are dataset/training statistics, not evidence of recommendation lift.
 
-```
-final_score = α × RL_score + β × content_score + γ × collab_score + δ × mood_bonus + ε × popularity
-```
+## Run locally
 
-| Component | Method | Purpose |
-|-----------|--------|---------|
-| **RL Agent** | Thompson Sampling (Beta distribution per category) | Explore-exploit balance based on click rewards |
-| **Content-Based** | TF-IDF on article text + cosine similarity | Match articles to user's reading history |
-| **Collaborative** | User-user similarity on category vectors | Leverage similar users' preferences |
-| **Mood Adapter** | Keyword detection + LLM inference (fallback) | Map mood → preferred categories |
-| **Cold-Start** | Popularity-based + onboarding preferences | Handle users with no history |
-
-### Adaptive Weight Blending
-
-Weights automatically adjust based on user's history length:
-
-| User Type | RL | Content | Collab | Mood | Popularity |
-|-----------|-----|---------|--------|------|------------|
-| Cold Start (0 clicks) | 0.10 | 0.10 | 0.00 | 0.50 | 0.30 |
-| New (< 5 clicks) | 0.15 | 0.25 | 0.10 | 0.30 | 0.20 |
-| Warming (< 20 clicks) | 0.25 | 0.30 | 0.20 | 0.15 | 0.10 |
-| Established (20+ clicks) | 0.35 | 0.25 | 0.25 | 0.10 | 0.05 |
-
----
-
-## 📊 Dataset
-
-**MIND — Microsoft News Dataset** (Small version)
-- Source: https://msnews.github.io/
-- **50,000 users** with reading history
-- **51,282 news articles** across 17 categories
-- **156,965 behavior records** with click/impression data
-- Entity embeddings from Wikidata knowledge graph
-
----
-
-## 🚀 Quick Start
-
-### 1. Install Dependencies
+1. Download and place the MIND data files in the expected `MINDsmall_train/` and `MINDsmall_dev/` directories.
+2. Install dependencies:
 
 ```bash
-cd grp12_hackathon
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-### 2. Train the Model
+3. Generate model artifacts (requires the dataset files):
 
 ```bash
-python3 train_model.py
+python train_model.py
 ```
 
-This will:
-- Parse the MIND dataset (news.tsv + behaviors.tsv)
-- Build TF-IDF vectors for all articles
-- Create user profiles from click history
-- Train the Contextual Bandit via offline replay
-- Save all model artifacts to `models/`
-
-### 3. Run the Application
+4. Launch the Streamlit app:
 
 ```bash
 streamlit run app.py
 ```
 
-The app will open at http://localhost:8501
+Some optional mood features may require external API credentials. Keep secrets in environment variables or a local `.env` file; do not commit credentials.
 
-### 4. (Optional) Add LLM-based Mood Analysis
+## Project structure
 
-Add your Groq API key to `.env`:
-```
-GROQ_API_KEY="your_key_here"
-```
-
----
-
-## 🖥️ Features
-
-### 🏠 Dashboard
-- Real-time context display (mood, time, user type)
-- Category preference visualization (polar chart)
-- Session activity tracking
-
-### 📰 Recommendations
-- Personalized news feed with ranked articles
-- Mood input (text + emoji selector)
-- Category filtering
-- Like/Dislike buttons that update the RL model in real-time
-- Scoring signal breakdown (RL, content, collab, mood)
-
-### 👤 User Profile
-- Browse 50,000 MIND users or create new profiles
-- Category distribution charts
-- RL bandit state visualization
-- Preference customization
-
-### 📊 Analytics
-- Article distribution pie chart
-- Recommendation diversity metrics
-- Latency tracking (< 2s target)
-- Before/after personalization comparison
-- RL agent learning curve
-
----
-
-## 📁 Project Structure
-
-```
-grp12_hackathon/
-├── app.py                    # Streamlit web application (4 pages)
-├── data_processor.py         # MIND dataset parser & feature engineering
-├── recommendation_engine.py  # Hybrid RL recommendation engine
-├── train_model.py            # Model training pipeline
-├── mood_handler.py           # Mood inference & category mapping
-├── database.py               # SQLite database layer
-├── styles.css                # Custom dark theme CSS
-├── requirements.txt          # Python dependencies
-├── .env                      # API keys (optional)
-├── README.md                 # This file
-└── models/                   # Trained model artifacts (auto-generated)
+```text
+app.py                    Streamlit application
+recommendation_engine.py Hybrid recommendation components
+data_processor.py        MIND parsing and feature generation
+train_model.py           Offline training pipeline
+database.py              SQLite persistence
+mood_handler.py          Mood/category inference
+news_api.py              External news retrieval
+firebase_config.py       Firebase integration
+models/                  Generated model artifacts
 ```
 
----
+## Limitations
 
-## 🔬 Personalization Signals
+This repository is a prototype, not a production-ready recommender. The audit identified issues involving duplicate live Like updates, live bandit persistence, assumed dwell time, feedback calibration, category metadata, category filtering, Google JWT verification, article-count display, and missing leakage-safe offline ranking evaluation. Entity embeddings are generated but not currently used by the recommender.
 
-1. **Click History** — Articles the user has read (from MIND dataset + live session)
-2. **Mood** — Detected from text input or emoji selection
-3. **Time-of-Day** — Morning/afternoon/evening/night context
-4. **Category Preference** — Learned via RL (Thompson Sampling)
-5. **Similar Users** — Collaborative filtering for preference discovery
+No validated ranking improvement, production security posture, or guaranteed latency target is claimed. Review [`PROJECT_STATUS.md`](PROJECT_STATUS.md) before relying on feature or performance claims.
 
----
+## References and attribution
 
-## ⚡ Performance
-
-- **Recommendation latency**: < 500ms typical (well under 2s requirement)
-- **Model training**: ~60-90 seconds for full MIND dataset
-- **Memory**: ~200MB for loaded model artifacts
-
----
-
-## 🏗️ Architecture
-
-```
-┌─────────────────────────────┐
-│     Streamlit Web App       │
-│  (Dashboard | Recs | etc.)  │
-└──────────┬──────────────────┘
-           │
-┌──────────▼──────────────────┐
-│   Hybrid Recommendation     │
-│         Engine               │
-│  ┌────┐ ┌──────┐ ┌──────┐  │
-│  │ RL │ │ TFIDF│ │Collab│  │
-│  └──┬─┘ └──┬───┘ └──┬───┘  │
-│     └───┬───┘        │      │
-│    Final Scoring + Diversity │
-└──────────┬──────────────────┘
-           │
-┌──────────▼──────────────────┐
-│     MIND Dataset             │
-│  50k users • 51k articles   │
-│  Behaviors • Embeddings     │
-└─────────────────────────────┘
-```
-
----
-
-## 📚 References
-
-- Wu, F. et al. "MIND: A Large-scale Dataset for News Recommendation." ACL 2020.
-- Adapted from Group-2_Moodflixx (IIT Mandi Hackathon — Movie Recommendation)
+- Wu, F. et al., “MIND: A Large-scale Dataset for News Recommendation,” ACL 2020.
+- Microsoft News Dataset: https://msnews.github.io/
+- The original project README records adaptation from Group-2_Moodflixx (IIT Mandi Hackathon — Movie Recommendation). Preserve applicable attribution and license terms when reusing code.
