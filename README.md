@@ -1,72 +1,85 @@
-# 📰 NewsLens — News Recommendation Prototype
+# NewsLens — Personalized News Recommendation
 
-NewsLens is an academic/hackathon prototype for personalized news recommendation built around the Microsoft MIND small dataset. It combines category-level Thompson Sampling with TF-IDF content similarity, category-level user similarity, mood/category signals, popularity, and cold-start onboarding.
+NewsLens is a Python-based news recommendation prototype built with the Microsoft MIND dataset. It explores personalized content ranking by combining user interest signals, article content similarity, category-level Thompson Sampling, and cold-start onboarding in a Streamlit application.
 
-> **Project state: frozen.** Development has been paused. See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for verified work and known limitations, and [`INTERVIEW_HANDOVER.md`](INTERVIEW_HANDOVER.md) for the technical audit and interview-preparation context.
+## Core components
 
-## What is implemented
+- **Recommendation engine:** Hybrid ranking that combines category-level Thompson Sampling, TF-IDF content similarity, category-based user similarity, mood/category signals, and popularity.
+- **Personalization:** User profiles are derived from interaction histories and category preferences, with history-dependent weighting of recommendation signals.
+- **Cold-start onboarding:** Initial interests provide a starting point for users without an established reading history.
+- **News representation:** Article text is transformed into TF-IDF features for content-based similarity.
+- **Offline data pipeline:** MIND news and behavior records are parsed into user profiles, feature matrices, and model artifacts.
+- **Application layer:** Streamlit interface with SQLite-backed user and interaction records.
 
-- **Category-level Thompson Sampling:** per-user Beta distributions over news categories.
-- **Content-based recommendations:** TF-IDF article representations and cosine similarity against user history.
-- **Category-level collaborative signal:** user similarity based on category preference vectors.
-- **Hybrid ranking:** combines RL, content, collaborative, mood, and popularity signals with history-dependent weights.
-- **Cold-start flow:** onboarding interests are used when a user has no reading history.
-- **Application:** Streamlit interface with feed, liked articles, profile, dashboard, and analytics pages.
-- **Data layer:** MIND preprocessing and SQLite-backed application records.
+The bandit component uses per-user Beta distributions over news categories. The collaborative component compares category-preference vectors; it is not a conventional user-item collaborative filtering matrix.
 
-Terminology matters: the implemented bandit is per-user, category-level Thompson Sampling. It is not a fully context-conditioned contextual bandit. The collaborative signal uses category vectors, not a conventional user-item interaction matrix.
+## Technology
 
-## Dataset and offline training
+Python · Streamlit · NumPy · Pandas · scikit-learn · TF-IDF · Thompson Sampling · SQLite
 
-The project uses the [Microsoft MIND dataset](https://msnews.github.io/). The small train split contains 51,282 news records and 156,965 behavior records. The local preprocessing run combined train and dev news into 65,238 unique article records and built 50,000 user profiles.
+## Dataset and training
 
-The offline bandit training pipeline was corrected to use observed impressions and clicks rather than fabricating impressions from category counts. One recorded training run processed 5,843,444 observed impressions (236,344 clicks and 5,607,100 non-clicks; 4.0446% observed CTR). These are dataset/training statistics, not evidence of recommendation lift.
+NewsLens uses the [Microsoft MIND dataset](https://msnews.github.io/), a public dataset for news recommendation research.
+
+The preprocessing pipeline combines the small train and development news files, builds user profiles from behavior histories, and generates TF-IDF and category-preference features. A recorded local preprocessing run produced:
+
+- 65,238 unique news records
+- 156,965 behavior records
+- 50,000 user profiles
+- TF-IDF matrix with 5,000 features
+- Category-preference matrix with 17 categories
+
+The offline bandit training pipeline learns from observed impression and click labels. In one recorded run it processed 5,843,444 impressions, including 236,344 clicks. These are dataset-processing statistics, not a claim of measured recommendation lift.
 
 ## Run locally
 
-1. Download and place the MIND data files in the expected `MINDsmall_train/` and `MINDsmall_dev/` directories.
+Use Python 3.10 or newer.
+
+1. Clone the repository and enter the project directory.
 2. Install dependencies:
 
-```bash
-python -m pip install -r requirements.txt
-```
+   ```bash
+   python -m pip install -r requirements.txt
+   ```
 
-3. Generate model artifacts (requires the dataset files):
+3. Download the MIND small train and development datasets from the [official dataset page](https://msnews.github.io/). Extract them so the repository contains:
 
-```bash
-python train_model.py
-```
+   ```text
+   MINDsmall_train/
+   MINDsmall_dev/
+   ```
 
-4. Launch the Streamlit app:
+   Each directory should contain the dataset TSV and embedding files supplied with that split.
 
-```bash
-streamlit run app.py
-```
+4. Generate the local preprocessing and model artifacts:
 
-Some optional mood features may require external API credentials. Keep secrets in environment variables or a local `.env` file; do not commit credentials.
+   ```bash
+   python train_model.py
+   ```
+
+5. Start the application:
+
+   ```bash
+   streamlit run app.py
+   ```
+
+Some optional integrations may require credentials. Keep API keys and service credentials outside source control.
 
 ## Project structure
 
-```text
-app.py                    Streamlit application
-recommendation_engine.py Hybrid recommendation components
-data_processor.py        MIND parsing and feature generation
-train_model.py           Offline training pipeline
-database.py              SQLite persistence
-mood_handler.py          Mood/category inference
-news_api.py              External news retrieval
-firebase_config.py       Firebase integration
-models/                  Generated model artifacts
-```
+| File | Purpose |
+|---|---|
+| `app.py` | Streamlit application |
+| `recommendation_engine.py` | Hybrid ranking and recommendation components |
+| `data_processor.py` | MIND parsing and feature generation |
+| `train_model.py` | Offline model-training pipeline |
+| `database.py` | SQLite data access |
+| `mood_handler.py` | Mood and category signal handling |
+| `news_api.py` | External news retrieval |
+| `models/` | Generated local model artifacts |
 
-## Limitations
+## Research reference
 
-This repository is a prototype, not a production-ready recommender. The audit identified issues involving duplicate live Like updates, live bandit persistence, assumed dwell time, feedback calibration, category metadata, category filtering, Google JWT verification, article-count display, and missing leakage-safe offline ranking evaluation. Entity embeddings are generated but not currently used by the recommender.
+Wu et al., “MIND: A Large-scale Dataset for News Recommendation,” ACL 2020. [Dataset and paper resources](https://msnews.github.io/).
 
-No validated ranking improvement, production security posture, or guaranteed latency target is claimed. Review [`PROJECT_STATUS.md`](PROJECT_STATUS.md) before relying on feature or performance claims.
-
-## References and attribution
-
-- Wu, F. et al., “MIND: A Large-scale Dataset for News Recommendation,” ACL 2020.
-- Microsoft News Dataset: https://msnews.github.io/
-- The original project README records adaptation from Group-2_Moodflixx (IIT Mandi Hackathon — Movie Recommendation). Preserve applicable attribution and license terms when reusing code.
+The original project README records adaptation from Group-2_Moodflixx (IIT Mandi Hackathon — Movie Recommendation). Preserve applicable attribution and license terms when reusing code.
